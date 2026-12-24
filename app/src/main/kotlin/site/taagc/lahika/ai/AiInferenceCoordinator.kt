@@ -50,6 +50,8 @@ object AiInferenceCoordinator {
     /** Runtime modules may attach a provider after validating its model and device support. */
     @Synchronized
     fun attachProvider(modelProvider: AiModelProvider) {
+        val previous = provider
+        if (previous !== modelProvider && previous is AutoCloseable) runCatching { previous.close() }
         provider = modelProvider
         currentStatus = when (modelProvider.availability) {
             ProviderAvailability.READY -> AiRuntimeStatus.READY
@@ -61,6 +63,24 @@ object AiInferenceCoordinator {
             AiRuntimeStatus.UNAVAILABLE -> "The selected AI runtime is unavailable on this device."
             else -> "No compatible AI model is configured."
         }
+    }
+
+    @Synchronized
+    fun resetProvider() {
+        val previous = provider
+        if (previous is AutoCloseable) runCatching { previous.close() }
+        provider = UnconfiguredAiProvider
+        currentStatus = AiRuntimeStatus.NOT_CONFIGURED
+        lastDetail = "Select a compatible .litertlm model to initialize on-device inference."
+    }
+
+    @Synchronized
+    fun reportLoadError(detail: String) {
+        val previous = provider
+        if (previous is AutoCloseable) runCatching { previous.close() }
+        provider = UnconfiguredAiProvider
+        currentStatus = AiRuntimeStatus.ERROR
+        lastDetail = detail.take(240)
     }
 
     /**
