@@ -55,6 +55,8 @@ import site.taagc.lahika.learning.ActionLearningStore
 import site.taagc.lahika.learning.UsageLearningStore
 import site.taagc.lahika.learning.RoutineSuggestionEngine
 import site.taagc.lahika.learning.PersonalKnowledgeStore
+import site.taagc.lahika.ai.AiInferenceCoordinator
+import site.taagc.lahika.ai.AiRuntimeStatus
 
 private val Navy = Color(0xFF071321)
 private val Panel = Color(0xFF102238)
@@ -99,6 +101,7 @@ private fun LahikaDashboard() {
     var knowledgeDraft by remember { mutableStateOf("") }
     var personalKnowledge by remember { mutableStateOf(PersonalKnowledgeStore.list(context)) }
     var knowledgeMessage by remember { mutableStateOf("Only notes you explicitly save are remembered.") }
+    var aiSnapshot by remember { mutableStateOf(AiInferenceCoordinator.snapshot()) }
 
     val speechLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -449,14 +452,37 @@ private fun LahikaDashboard() {
             }
 
             Spacer(Modifier.height(20.dp))
-            SectionTitle("EDGE AI STATUS")
+            SectionTitle("AI MODEL & INFERENCE STATUS")
             Card(
                 colors = CardDefaults.cardColors(containerColor = Panel),
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(Modifier.padding(15.dp)) {
-                    StatusLine("On-device AI model", "Not connected", Gold)
+                    val aiStatusLabel = when (aiSnapshot.status) {
+                        AiRuntimeStatus.READY -> "Ready"
+                        AiRuntimeStatus.GENERATING -> "Generating"
+                        AiRuntimeStatus.ERROR -> "Error"
+                        AiRuntimeStatus.UNAVAILABLE -> "Unavailable"
+                        AiRuntimeStatus.NOT_CONFIGURED -> "Not configured"
+                    }
+                    val aiStatusColor = if (aiSnapshot.status == AiRuntimeStatus.READY) Green else Gold
+                    StatusLine("AI runtime", aiStatusLabel, aiStatusColor)
+                    StatusLine("Provider", aiSnapshot.providerName, Muted)
+                    Text(aiSnapshot.detail, color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "The inference pipeline is prepared, but no model is connected yet. Lahika will not simulate AI answers. Model output will remain separate from phone-action execution.",
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        lineHeight = 15.sp
+                    )
+                    Button(
+                        onClick = { aiSnapshot = AiInferenceCoordinator.snapshot() },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Navy, contentColor = Gold)
+                    ) { Text("Refresh AI readiness") }
+                    Spacer(Modifier.height(8.dp))
                     StatusLine("Phone action framework", "Initial tools ready", Green)
                     StatusLine("Social app launcher", "Ready", Green)
                     StatusLine("Notification listener", "Enable in Android settings", Gold)
