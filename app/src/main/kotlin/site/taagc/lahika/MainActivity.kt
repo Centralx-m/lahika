@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import site.taagc.lahika.agent.PhoneActionExecutor
 import site.taagc.lahika.agent.AgentCommandRouter
 import site.taagc.lahika.social.SocialAppCatalog
+import site.taagc.lahika.learning.ActionLearningStore
 
 private val Navy = Color(0xFF071321)
 private val Panel = Color(0xFF102238)
@@ -79,6 +80,7 @@ private fun LahikaDashboard() {
     }
     var command by remember { mutableStateOf("") }
     var commandResult by remember { mutableStateOf("Try a simple command such as “open WhatsApp”.") }
+    var learningEnabled by remember { mutableStateOf(ActionLearningStore.isEnabled(context)) }
 
     Surface(modifier = Modifier.fillMaxSize(), color = Navy) {
         Column(
@@ -162,6 +164,15 @@ private fun LahikaDashboard() {
             }
             Text(commandResult, color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
 
+            Spacer(Modifier.height(18.dp))
+            SectionTitle("ACTION LEARNING & MEMORY")
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                Text("Learn from my actions (${ActionLearningStore.count(context)} saved)", color = Color.White, fontSize = 11.sp)
+                Switch(checked = learningEnabled, onCheckedChange = { learningEnabled = it; ActionLearningStore.setEnabled(context, it) })
+            }
+            Text("Lahika stores action labels and outcomes locally. It never stores message text, passwords, contacts or raw typed commands. Recent records:", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+            ActionLearningStore.recent(context, 5).forEach { event -> Text("${event.time} · ${event.action} · ${event.outcome}", color = Muted, fontSize = 10.sp) }
+            Button(onClick = { ActionLearningStore.clear(context) }, colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)) { Text("Clear learned action history") }
             Spacer(Modifier.height(20.dp))
             SectionTitle("PHONE CONTROL")
             Text(
@@ -250,8 +261,12 @@ private fun ActionGrid(content: @Composable () -> Unit) {
 
 @Composable
 private fun ActionButton(label: String, onClick: () -> Unit) {
+    val context = LocalContext.current
     Button(
-        onClick = onClick,
+        onClick = {
+            onClick()
+            ActionLearningStore.record(context, label, "triggered")
+        },
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Color.White)
