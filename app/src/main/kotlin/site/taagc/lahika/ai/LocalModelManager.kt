@@ -1,6 +1,7 @@
 package site.taagc.lahika.ai
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import java.util.Locale
@@ -14,8 +15,8 @@ data class LocalModelArtifact(
 )
 
 /**
- * Remembers a model file selected by the user through Android's Storage Access Framework.
- * This is artifact registration only; it does not claim the file can be loaded or inferred.
+ * Registers only LiteRT-LM packages. Other model formats require a separate,
+ * format-specific runtime and are deliberately rejected rather than misloaded.
  */
 object LocalModelManager {
     private const val PREFS = "lahika_local_model"
@@ -24,8 +25,6 @@ object LocalModelManager {
     private const val KEY_SIZE = "selected_model_size"
     private const val KEY_MIME = "selected_model_mime"
     private const val KEY_FORMAT = "selected_model_format"
-
-    private val supportedExtensions = listOf(".task", ".tflite", ".litertlm", ".gguf")
 
     fun register(context: Context, uri: Uri): LocalModelArtifact {
         val resolver = context.contentResolver
@@ -43,17 +42,16 @@ object LocalModelManager {
                 }
             }
 
-        val extension = supportedExtensions.firstOrNull {
-            displayName.lowercase(Locale.ROOT).endsWith(it)
-        } ?: throw IllegalArgumentException(
-            "Unsupported model file extension. Choose a .task, .tflite, .litertlm or .gguf file."
-        )
+        require(displayName.lowercase(Locale.ROOT).endsWith(".litertlm")) {
+            "LAHIKA currently supports .litertlm models only. GGUF, TFLite and .task files need different runtimes."
+        }
+        require(sizeBytes == null || sizeBytes!! > 0L) { "The selected model file is empty." }
 
-        val flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+        val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
         try {
             resolver.takePersistableUriPermission(uri, flags)
         } catch (_: SecurityException) {
-            // Some document providers grant only temporary access; retain metadata but report on later access.
+            // Some document providers grant temporary access only; loading will report if access expires.
         }
 
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
@@ -61,10 +59,10 @@ object LocalModelManager {
             .putString(KEY_NAME, displayName.take(180))
             .putLong(KEY_SIZE, sizeBytes ?: -1L)
             .putString(KEY_MIME, mimeType)
-            .putString(KEY_FORMAT, extension.removePrefix(".").uppercase(Locale.ROOT))
+            .putString(KEY_FORMAT, "LITERTLM")
             .apply()
 
-        return LocalModelArtifact(uri, displayName, sizeBytes, mimeType, extension)
+        return LocalModelArtifact(uri, displayName, sizeBytes, mimeType, "LITERTLM")
     }
 
     fun selected(context: Context): LocalModelArtifact? {
@@ -72,13 +70,12 @@ object LocalModelManager {
         val rawUri = prefs.getString(KEY_URI, null) ?: return null
         val uri = runCatching { Uri.parse(rawUri) }.getOrNull() ?: return null
         val size = prefs.getLong(KEY_SIZE, -1L).takeIf { it >= 0L }
-        val format = prefs.getString(KEY_FORMAT, "UNKNOWN") ?: "UNKNOWN"
         return LocalModelArtifact(
             uri = uri,
             displayName = prefs.getString(KEY_NAME, "Selected model file") ?: "Selected model file",
             sizeBytes = size,
             mimeType = prefs.getString(KEY_MIME, null),
-            format = format
+            format = prefs.getString(KEY_FORMAT, "LITERTLM") ?: "LITERTLM"
         )
     }
 
@@ -88,12 +85,12 @@ object LocalModelManager {
         if (rawUri != null) {
             runCatching {
                 context.contentResolver.releasePersistableUriPermission(
-                    Uri.parse(rawUri),
-                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    Uri.parse(rawUri), Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
             }
         }
         prefs.edit().clear().apply()
+        runCatching { java.io.File(context.filesDir, "lahika-models/selected-model.litertlm").delete() }
     }
 
     fun formatSize(bytes: Long?): String {
