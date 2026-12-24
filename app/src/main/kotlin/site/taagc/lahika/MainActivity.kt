@@ -51,6 +51,7 @@ import site.taagc.lahika.social.SocialAppCatalog
 import site.taagc.lahika.learning.ActionLearningStore
 import site.taagc.lahika.learning.UsageLearningStore
 import site.taagc.lahika.learning.RoutineSuggestionEngine
+import site.taagc.lahika.learning.PersonalKnowledgeStore
 
 private val Navy = Color(0xFF071321)
 private val Panel = Color(0xFF102238)
@@ -91,6 +92,9 @@ private fun LahikaDashboard() {
     var usageAccess by remember { mutableStateOf(UsageLearningStore.hasAccess(context)) }
     var usageItems by remember { mutableStateOf(UsageLearningStore.today(context)) }
     var routineSuggestions by remember { mutableStateOf(RoutineSuggestionEngine.generate(context)) }
+    var knowledgeDraft by remember { mutableStateOf("") }
+    var personalKnowledge by remember { mutableStateOf(PersonalKnowledgeStore.list(context)) }
+    var knowledgeMessage by remember { mutableStateOf("Only notes you explicitly save are remembered.") }
 
     val speechLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -226,6 +230,69 @@ private fun LahikaDashboard() {
             }
             ActionLearningStore.recent(context, 5).forEach { event -> Text("${event.time} · ${event.action} · ${event.outcome}", color = Muted, fontSize = 10.sp) }
             Button(onClick = { ActionLearningStore.clear(context) }, colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)) { Text("Clear learned action history") }
+            Spacer(Modifier.height(20.dp))
+            SectionTitle("PERSONAL KNOWLEDGE")
+            Text(
+                "Save facts, preferences and instructions you explicitly want Lahika to remember. These notes stay on this device; do not save passwords, PINs, OTPs or API keys.",
+                color = Muted, fontSize = 10.sp, lineHeight = 15.sp
+            )
+            OutlinedTextField(
+                value = knowledgeDraft,
+                onValueChange = { knowledgeDraft = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("A fact or preference to remember") },
+                minLines = 2,
+                maxLines = 4
+            )
+            Button(
+                onClick = {
+                    val saved = PersonalKnowledgeStore.add(context, knowledgeDraft)
+                    knowledgeMessage = if (saved) {
+                        knowledgeDraft = ""
+                        personalKnowledge = PersonalKnowledgeStore.list(context)
+                        "Saved locally. Lahika can use this note as future AI context."
+                    } else {
+                        "Not saved. Use 2–500 characters, avoid secrets, and check the 200-note limit."
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Navy)
+            ) { Text("Save to Lahika memory") }
+            Text(knowledgeMessage, color = Muted, fontSize = 10.sp)
+            Text(personalKnowledge.size.toString() + " saved notes", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            personalKnowledge.forEach { note ->
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Panel),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(note.text, color = Color.White, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                        Button(
+                            onClick = {
+                                PersonalKnowledgeStore.delete(context, note.id)
+                                personalKnowledge = PersonalKnowledgeStore.list(context)
+                                knowledgeMessage = "Note deleted."
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = Navy, contentColor = Gold)
+                        ) { Text("Delete") }
+                    }
+                }
+            }
+            if (personalKnowledge.isNotEmpty()) {
+                Button(
+                    onClick = {
+                        PersonalKnowledgeStore.clear(context)
+                        personalKnowledge = emptyList()
+                        knowledgeMessage = "All personal notes cleared from this device."
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)
+                ) { Text("Clear all personal notes") }
+            }
+
             Spacer(Modifier.height(20.dp))
             SectionTitle("WHOLE-PHONE APP USAGE LEARNING")
             Text(
