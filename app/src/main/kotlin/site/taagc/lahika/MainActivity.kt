@@ -171,6 +171,9 @@ private fun LahikaDashboard() {
                 Switch(checked = learningEnabled, onCheckedChange = { learningEnabled = it; ActionLearningStore.setEnabled(context, it) })
             }
             Text("Lahika stores action labels and outcomes locally. It never stores message text, passwords, contacts or raw typed commands. Recent records:", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+            ActionLearningStore.insights(context).forEach { insight ->
+                Text(insight.title + ": " + insight.detail, color = Gold, fontSize = 10.sp, lineHeight = 15.sp)
+            }
             ActionLearningStore.recent(context, 5).forEach { event -> Text("${event.time} · ${event.action} · ${event.outcome}", color = Muted, fontSize = 10.sp) }
             Button(onClick = { ActionLearningStore.clear(context) }, colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)) { Text("Clear learned action history") }
             Spacer(Modifier.height(20.dp))
