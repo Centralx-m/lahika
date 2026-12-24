@@ -57,6 +57,7 @@ import site.taagc.lahika.learning.RoutineSuggestionEngine
 import site.taagc.lahika.learning.PersonalKnowledgeStore
 import site.taagc.lahika.ai.AiInferenceCoordinator
 import site.taagc.lahika.ai.AiRuntimeStatus
+import site.taagc.lahika.ai.LocalModelManager
 
 private val Navy = Color(0xFF071321)
 private val Panel = Color(0xFF102238)
@@ -102,6 +103,22 @@ private fun LahikaDashboard() {
     var personalKnowledge by remember { mutableStateOf(PersonalKnowledgeStore.list(context)) }
     var knowledgeMessage by remember { mutableStateOf("Only notes you explicitly save are remembered.") }
     var aiSnapshot by remember { mutableStateOf(AiInferenceCoordinator.snapshot()) }
+    var selectedModel by remember { mutableStateOf(LocalModelManager.selected(context)) }
+    var modelMessage by remember { mutableStateOf("No local model file selected.") }
+
+    val modelPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                selectedModel = LocalModelManager.register(context, uri)
+                modelMessage = "Model file registered. A compatible inference runtime is still required."
+                aiSnapshot = AiInferenceCoordinator.snapshot()
+            } catch (error: Exception) {
+                modelMessage = error.message ?: "Could not register this model file."
+            }
+        }
+    }
 
     val speechLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -470,6 +487,41 @@ private fun LahikaDashboard() {
                     StatusLine("AI runtime", aiStatusLabel, aiStatusColor)
                     StatusLine("Provider", aiSnapshot.providerName, Muted)
                     Text(aiSnapshot.detail, color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                    Spacer(Modifier.height(10.dp))
+                    Text("LOCAL MODEL FILE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    if (selectedModel == null) {
+                        Text("No model artifact selected.", color = Muted, fontSize = 10.sp)
+                    } else {
+                        Text(selectedModel!!.displayName, color = Color.White, fontSize = 11.sp)
+                        Text(
+                            selectedModel!!.format + " · " + LocalModelManager.formatSize(selectedModel!!.sizeBytes),
+                            color = Muted,
+                            fontSize = 10.sp
+                        )
+                    }
+                    Text(modelMessage, color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+                    Button(
+                        onClick = { modelPicker.launch(arrayOf("*/*")) },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Navy, contentColor = Gold)
+                    ) { Text("Select on-device model file") }
+                    if (selectedModel != null) {
+                        Button(
+                            onClick = {
+                                LocalModelManager.clear(context)
+                                selectedModel = null
+                                modelMessage = "Selected model reference cleared."
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Navy, contentColor = Muted)
+                        ) { Text("Remove selected model") }
+                    }
+                    Text(
+                        "Supported file extensions are .task, .tflite, .litertlm and .gguf. Selecting a file only registers it; LAHIKA does not yet load or run these formats. The runtime must match the model format and device.",
+                        color = Muted,
+                        fontSize = 9.sp,
+                        lineHeight = 14.sp
+                    )
                     Spacer(Modifier.height(8.dp))
                     Text(
                         "The inference pipeline is prepared, but no model is connected yet. Lahika will not simulate AI answers. Model output will remain separate from phone-action execution.",
