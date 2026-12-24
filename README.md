@@ -1,22 +1,33 @@
-# LAHIKA — Edge AI
+# LAHIKA — Personal Edge AI
 
-LAHIKA is a lightweight Android application project focused on private, on-device AI.
+LAHIKA is a native Android assistant project built by TAAGC. Its goal is to combine on-device AI, user-authorized phone actions, and social-account integrations.
 
-## Current build
+## Current Android foundation
 
-- Native Android application using Kotlin.
-- Jetpack Compose user interface.
-- Minimum Android version: Android 8.0 (API 26).
+- Kotlin + Jetpack Compose.
 - Application ID: `site.taagc.lahika`.
-- Dark navy interface with gold accents.
-- Initial chat UI is in place.
+- Minimum Android version: API 26 (Android 8.0).
+- Dark navy and metallic-gold interface.
+- GitHub Actions debug APK build workflow.
 
-## Current limitation
+## Implemented in this stage
 
-The chat interface is a foundation only. A local language model and inference runtime have not yet been integrated, so the app does not generate AI answers yet. The next implementation stage will add an on-device inference engine and model management.
+- Persistent autonomous-mode preference (enabled by default).
+- Initial phone action shortcuts: dialer, SMS composer, camera, Wi-Fi settings and device settings.
+- Notification Access settings shortcut and an opt-in Android NotificationListenerService scaffold.
+- Social app launcher for WhatsApp, WhatsApp Business, Facebook, Instagram, TikTok, Telegram and X.
+- Central action-risk policy: only low-impact actions may be executed without confirmation in autonomous mode.
+
+## Important capability boundaries
+
+This stage does **not** silently place calls, send SMS, read private app databases, publish social posts, or collect social account passwords. Phone shortcuts open Android's own user-facing screens. Notification access requires the user to enable it in Android settings.
+
+The social integration currently launches installed apps. Reading messages, publishing content, and managing accounts require supported official provider APIs, OAuth authorization, and each provider's permissions and policies.
+
+The on-device AI inference runtime is not integrated yet. Therefore the autonomous-mode switch currently stores the user's preference and establishes the product policy; it is not yet a background AI agent that independently plans and executes arbitrary tasks.
 
 ## Build
 
-Open this repository in Android Studio with JDK 17 and Android SDK 35 installed, then sync Gradle and run the `app` configuration.
+Open the repository in Android Studio with JDK 17 and Android SDK 35 installed, sync Gradle, then run the `app` configuration.
 
-A GitHub Actions workflow builds the debug APK on pushes and pull requests.
+GitHub Actions builds a debug APK on pushes and pull requests. The build must complete successfully before an APK is considered verified.
