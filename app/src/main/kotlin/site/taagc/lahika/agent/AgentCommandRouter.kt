@@ -2,6 +2,7 @@ package site.taagc.lahika.agent
 
 import android.content.Context
 import site.taagc.lahika.social.SocialAppCatalog
+import site.taagc.lahika.learning.ActionLearningStore
 
 /**
  * First-stage deterministic command router. It intentionally supports a small
@@ -13,10 +14,11 @@ object AgentCommandRouter {
         if (normalized.isBlank()) return "Enter a command first."
 
         if (!autonomousEnabled) {
+            ActionLearningStore.record(context, "Command blocked: autonomous mode off", "blocked")
             return "Autonomous mode is off. Enable it to let Lahika run approved low-risk commands."
         }
 
-        return when {
+        val result = when {
             normalized in setOf("open dialer", "open phone", "show dialer") -> {
                 PhoneActionExecutor.openDialer(context)
                 "Opened the phone dialer. You control whether to place a call."
@@ -61,5 +63,19 @@ object AgentCommandRouter {
             }
             else -> "I don't recognize that command yet. Try: open dialer, compose SMS, open camera, open settings, open Wi-Fi settings, open WhatsApp, or enable notification access."
         }
+        val actionLabel = when {
+            normalized in setOf("open dialer", "open phone", "show dialer") -> "Open phone dialer"
+            normalized in setOf("compose sms", "open messages", "write sms") -> "Open SMS composer"
+            normalized in setOf("open camera", "launch camera") -> "Open camera"
+            normalized in setOf("open settings", "device settings") -> "Open device settings"
+            normalized.contains("wi-fi") || normalized.contains("wifi") -> "Open Wi-Fi settings"
+            normalized.contains("notification access") -> "Open notification access settings"
+            normalized.startsWith("open ") -> "Launch social app"
+            normalized.startsWith("call ") || normalized.startsWith("send ") ||
+                normalized.startsWith("post ") || normalized.startsWith("publish ") -> "Sensitive action blocked pending confirmation"
+            else -> "Unrecognized command"
+        }
+        ActionLearningStore.record(context, actionLabel, if (result.startsWith("I don't recognize")) "not understood" else "processed")
+        return result
     }
 }
