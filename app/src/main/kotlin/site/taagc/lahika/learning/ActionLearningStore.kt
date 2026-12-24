@@ -61,6 +61,40 @@ object ActionLearningStore {
         }
     }
 
+    data class Insight(val title: String, val detail: String)
+
+    fun insights(context: Context): List<Insight> {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val data = try { JSONArray(prefs.getString(EVENTS, "[]")) } catch (_: Exception) { JSONArray() }
+        if (data.length() == 0) return listOf(Insight("No patterns yet", "Use Lahika's shortcuts and commands to build your private action history."))
+
+        val counts = linkedMapOf<String, Int>()
+        val periods = linkedMapOf<String, Int>()
+        for (i in 0 until data.length()) {
+            val event = data.optJSONObject(i) ?: continue
+            val action = event.optString("action", "Unknown action")
+            counts[action] = (counts[action] ?: 0) + 1
+            val hour = java.util.Calendar.getInstance().apply {
+                timeInMillis = event.optLong("time")
+            }.get(java.util.Calendar.HOUR_OF_DAY)
+            val period = when (hour) {
+                in 5..11 -> "Morning"
+                in 12..16 -> "Afternoon"
+                in 17..21 -> "Evening"
+                else -> "Night"
+            }
+            periods[period] = (periods[period] ?: 0) + 1
+        }
+
+        val result = mutableListOf<Insight>()
+        val mostUsed = counts.maxByOrNull { it.value }
+        if (mostUsed != null) result += Insight("Most repeated action", mostUsed.key + " · " + mostUsed.value + " times")
+        val period = periods.maxByOrNull { it.value }
+        if (period != null) result += Insight("Most active period", period.key + " · " + period.value + " recorded actions")
+        result += Insight("Learning coverage", data.length().toString() + " local records analysed; patterns update as new actions are recorded.")
+        return result
+    }
+
     fun count(context: Context): Int {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         return try { JSONArray(prefs.getString(EVENTS, "[]")).length() } catch (_: Exception) { 0 }
