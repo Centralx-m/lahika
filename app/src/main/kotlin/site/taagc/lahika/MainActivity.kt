@@ -23,6 +23,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import site.taagc.lahika.agent.PhoneActionExecutor
+import site.taagc.lahika.agent.AgentCommandRouter
 import site.taagc.lahika.social.SocialAppCatalog
 
 private val Navy = Color(0xFF071321)
@@ -75,6 +77,8 @@ private fun LahikaDashboard() {
     var autonomous by remember {
         mutableStateOf(preferences.getBoolean("autonomous_mode", true))
     }
+    var command by remember { mutableStateOf("") }
+    var commandResult by remember { mutableStateOf("Try a simple command such as “open WhatsApp”.") }
 
     Surface(modifier = Modifier.fillMaxSize(), color = Navy) {
         Column(
@@ -132,6 +136,31 @@ private fun LahikaDashboard() {
                     )
                 }
             }
+
+            Spacer(Modifier.height(16.dp))
+            SectionTitle("COMMAND LAHIKA")
+            OutlinedTextField(
+                value = command,
+                onValueChange = { command = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Tell Lahika what to do") },
+                singleLine = true
+            )
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = {
+                    commandResult = try {
+                        AgentCommandRouter.execute(context, command, autonomous)
+                    } catch (error: Exception) {
+                        "I couldn't complete that action: ${error.localizedMessage ?: "Android did not open the requested screen."}"
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Navy)
+            ) {
+                Text("Run approved command", fontWeight = FontWeight.Bold)
+            }
+            Text(commandResult, color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
 
             Spacer(Modifier.height(20.dp))
             SectionTitle("PHONE CONTROL")
