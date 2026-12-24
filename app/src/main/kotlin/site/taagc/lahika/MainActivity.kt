@@ -1,8 +1,13 @@
 package site.taagc.lahika
 
 import android.widget.Toast
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.os.Bundle
 import android.content.Context
 import androidx.compose.foundation.background
@@ -87,6 +92,24 @@ private fun LahikaDashboard() {
     var usageItems by remember { mutableStateOf(UsageLearningStore.today(context)) }
     var routineSuggestions by remember { mutableStateOf(RoutineSuggestionEngine.generate(context)) }
 
+    val speechLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+            if (!spoken.isNullOrBlank()) {
+                command = spoken
+                commandResult = "Voice command captured. Review it, then tap Run approved command."
+            } else {
+                commandResult = "No speech was recognized. Try again."
+            }
+        } else {
+            commandResult = "Voice input was cancelled or unavailable."
+        }
+    }
+
     Surface(modifier = Modifier.fillMaxSize(), color = Navy) {
         Column(
             modifier = Modifier
@@ -152,6 +175,28 @@ private fun LahikaDashboard() {
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Tell Lahika what to do") },
                 singleLine = true
+            )
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = {
+                    val speechIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak a command for Lahika")
+                    }
+                    try {
+                        speechLauncher.launch(speechIntent)
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        commandResult = "No compatible speech recognition service is available on this device."
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)
+            ) { Text("Speak a command") }
+            Text(
+                "Voice recognition is started only when you tap this button. Review the recognized text before running it.",
+                color = Muted,
+                fontSize = 10.sp,
+                lineHeight = 14.sp
             )
             Spacer(Modifier.height(8.dp))
             Button(
