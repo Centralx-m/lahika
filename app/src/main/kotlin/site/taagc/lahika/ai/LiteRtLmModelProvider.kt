@@ -79,13 +79,12 @@ class LiteRtLmModelProvider private constructor(
                 }
 
                 val target = File(modelDirectory, "selected-model.litertlm")
-                val stats = StatFs(modelDirectory.absolutePath)
-                val available = stats.availableBytes
+                val capabilityReport = DeviceCapabilityChecker.inspect(appContext)
                 val descriptorSize = runCatching {
                     appContext.contentResolver.openAssetFileDescriptor(modelUri, "r")?.use { it.length }
                 }.getOrNull()?.takeIf { it > 0L }
-                if (descriptorSize != null && available < descriptorSize + 256L * 1024L * 1024L) {
-                    throw IOException("Not enough free storage to copy this model safely.")
+                if (descriptorSize != null) {
+                    DeviceCapabilityChecker.requireStorage(capabilityReport, descriptorSize)
                 }
 
                 val temporary = File(modelDirectory, "selected-model.tmp")
