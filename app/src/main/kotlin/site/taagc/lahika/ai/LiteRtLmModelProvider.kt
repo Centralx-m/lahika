@@ -6,6 +6,7 @@ import android.os.StatFs
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
+import com.google.ai.edge.litertlm.ConversationConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
@@ -39,7 +40,8 @@ class LiteRtLmModelProvider private constructor(
         }.take(12_000)
 
         val output = StringBuilder()
-        engine.createConversation().use { conversation ->
+        val outputLimit = request.maxOutputTokens.coerceIn(1, 2_048)
+        engine.createConversation(ConversationConfig(maxOutputToken = outputLimit)).use { conversation ->
             conversation.sendMessageAsync(boundedPrompt).collect { message ->
                 val chunk = message.text
                 if (chunk.isNotEmpty() && output.length < 12_000) {
