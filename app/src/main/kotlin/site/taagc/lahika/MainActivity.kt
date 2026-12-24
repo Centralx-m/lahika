@@ -1,11 +1,11 @@
 package site.taagc.lahika
 
-import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import android.os.Bundle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,39 +13,39 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Send
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import site.taagc.lahika.agent.PhoneActionExecutor
+import site.taagc.lahika.social.SocialAppCatalog
 
 private val Navy = Color(0xFF071321)
 private val Panel = Color(0xFF102238)
 private val Gold = Color(0xFFE3BD70)
 private val Muted = Color(0xFF9BAFC5)
+private val Green = Color(0xFF8BE0B5)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -59,158 +59,185 @@ class MainActivity : ComponentActivity() {
                 onBackground = Color.White,
                 onSurface = Color.White
             )) {
-                LahikaApp()
+                LahikaDashboard()
             }
         }
     }
 }
 
-private data class ChatMessage(val text: String, val fromUser: Boolean)
-
 @Composable
-private fun LahikaApp() {
-    val messages = remember {
-        mutableStateListOf(
-            ChatMessage(
-                "Hello. I'm Lahika. Your private AI workspace is ready. Connect an on-device model to begin local AI conversations.",
-                false
-            )
-        )
+private fun LahikaDashboard() {
+    val context = LocalContext.current
+    val preferences = remember {
+        context.getSharedPreferences("lahika_preferences", ComponentActivity.MODE_PRIVATE)
     }
-    var input by remember { mutableStateOf("") }
+    var autonomous by remember {
+        mutableStateOf(preferences.getBoolean("autonomous_mode", true))
+    }
 
     Surface(modifier = Modifier.fillMaxSize(), color = Navy) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(18.dp)
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(18.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text("LAHIKA", color = Gold, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                    Text("EDGE AI", color = Muted, fontSize = 11.sp, letterSpacing = 3.sp)
+                    Text("LAHIKA", color = Gold, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                    Text("PERSONAL EDGE AI", color = Muted, fontSize = 10.sp, letterSpacing = 2.sp)
                 }
-                Box(
-                    modifier = Modifier
-                        .background(Color(0xFF173A35), CircleShape)
-                        .padding(horizontal = 12.dp, vertical = 7.dp)
-                ) {
-                    Text("PRIVATE MODE", color = Color(0xFF8BE0B5), fontSize = 10.sp)
+                Text("TAAGC", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+
+            Spacer(Modifier.height(18.dp))
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Panel),
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text("AUTONOMOUS MODE", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                if (autonomous) "Enabled • permission boundaries active" else "Disabled • manual operation",
+                                color = Muted,
+                                fontSize = 11.sp
+                            )
+                        }
+                        Switch(
+                            checked = autonomous,
+                            onCheckedChange = {
+                                autonomous = it
+                                preferences.edit().putBoolean("autonomous_mode", it).apply()
+                            }
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Lahika can launch approved apps and open phone tools independently. Calls, messages, purchases, posts and other sensitive actions must remain under your control or require confirmation.",
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp
+                    )
                 }
             }
 
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(20.dp))
+            SectionTitle("PHONE CONTROL")
+            Text(
+                "Shortcuts use Android system screens. Lahika does not silently place calls, send texts or change protected settings.",
+                color = Muted,
+                fontSize = 11.sp,
+                lineHeight = 16.sp
+            )
+            Spacer(Modifier.height(10.dp))
+            ActionGrid {
+                ActionButton("Open dialer") { PhoneActionExecutor.openDialer(context) }
+                ActionButton("Compose SMS") { PhoneActionExecutor.composeSms(context) }
+                ActionButton("Open camera") { PhoneActionExecutor.openCamera(context) }
+                ActionButton("Wi-Fi settings") { PhoneActionExecutor.openWifiSettings(context) }
+                ActionButton("Device settings") { PhoneActionExecutor.openDeviceSettings(context) }
+                ActionButton("Notification access") { PhoneActionExecutor.openNotificationAccessSettings(context) }
+            }
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = Panel),
-                shape = RoundedCornerShape(18.dp)
-            ) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("Your AI. Your device.", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(5.dp))
-                    Text(
-                        "Lahika is designed to run AI models locally, helping keep conversations on your device.",
-                        color = Muted,
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(8.dp).background(Gold, CircleShape))
-                        Text("  On-device model not connected yet", color = Gold, fontSize = 11.sp)
+            Spacer(Modifier.height(20.dp))
+            SectionTitle("SOCIAL ACCOUNTS")
+            Text(
+                "Open an installed social app. Direct account automation will be added through official provider authorization; passwords will not be collected by Lahika.",
+                color = Muted,
+                fontSize = 11.sp,
+                lineHeight = 16.sp
+            )
+            Spacer(Modifier.height(10.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SocialAppCatalog.apps.forEach { app ->
+                    Button(
+                        onClick = {
+                            val opened = PhoneActionExecutor.launchApp(context, app.packageName)
+                            if (!opened) {
+                                Toast.makeText(context, "${app.name} is not installed.", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Panel,
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Text("Open ${app.name}", modifier = Modifier.fillMaxWidth())
                     }
                 }
             }
 
             Spacer(Modifier.height(20.dp))
-            Text("CHAT", color = Muted, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(10.dp))
-
-            LazyColumn(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+            SectionTitle("EDGE AI STATUS")
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Panel),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                items(messages) { message ->
-                    MessageBubble(message)
+                Column(Modifier.padding(15.dp)) {
+                    StatusLine("On-device AI model", "Not connected", Gold)
+                    StatusLine("Phone action framework", "Initial tools ready", Green)
+                    StatusLine("Social app launcher", "Ready", Green)
+                    StatusLine("Notification listener", "Enable in Android settings", Gold)
+                    StatusLine("Official social APIs", "Not connected", Gold)
                 }
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Panel, RoundedCornerShape(24.dp))
-                    .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                BasicTextField(
-                    value = input,
-                    onValueChange = { input = it },
-                    modifier = Modifier.weight(1f).padding(vertical = 10.dp),
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = Color.White),
-                    singleLine = true,
-                    decorationBox = { innerTextField ->
-                        Box {
-                            if (input.isEmpty()) {
-                                Text("Message Lahika...", color = Muted, fontSize = 14.sp)
-                            }
-                            innerTextField()
-                        }
-                    }
-                )
-                IconButton(
-                    onClick = {
-                        val prompt = input.trim()
-                        if (prompt.isNotEmpty()) {
-                            messages.add(ChatMessage(prompt, true))
-                            messages.add(
-                                ChatMessage(
-                                    "The on-device AI model has not been installed yet. This chat screen is ready; the next build step connects the local inference engine.",
-                                    false
-                                )
-                            )
-                            input = ""
-                        }
-                    },
-                    enabled = input.isNotBlank()
-                ) {
-                    Icon(Icons.Default.Send, contentDescription = "Send", tint = Gold)
-                }
-            }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(18.dp))
             Text(
-                "LAHIKA • EDGE INTELLIGENCE",
-                modifier = Modifier.fillMaxWidth(),
+                "LAHIKA • PRIVATE INTELLIGENCE • CONTROLLED AUTONOMY",
                 color = Muted,
-                fontSize = 9.sp
+                fontSize = 9.sp,
+                modifier = Modifier.fillMaxWidth()
             )
+            Spacer(Modifier.height(12.dp))
         }
     }
 }
 
 @Composable
-private fun MessageBubble(message: ChatMessage) {
-    Row(
+private fun SectionTitle(title: String) {
+    Text(title, color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+}
+
+@Composable
+private fun ActionGrid(content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+}
+
+@Composable
+private fun ActionButton(label: String, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = if (message.fromUser) Arrangement.End else Arrangement.Start
+        shape = RoundedCornerShape(12.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Color.White)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(0.88f)
-                .background(
-                    if (message.fromUser) Color(0xFF263B52) else Panel,
-                    RoundedCornerShape(16.dp)
-                )
-                .padding(13.dp)
-        ) {
-            Text(
-                message.text,
-                color = Color.White,
-                fontSize = 13.sp,
-                lineHeight = 19.sp
-            )
-        }
+        Text(label, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun StatusLine(label: String, status: String, statusColor: Color) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, color = Color.White, fontSize = 11.sp)
+        Text(status, color = statusColor, fontSize = 10.sp, fontWeight = FontWeight.Medium)
     }
 }
