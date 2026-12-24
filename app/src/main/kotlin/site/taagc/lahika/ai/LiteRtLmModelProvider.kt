@@ -42,7 +42,7 @@ class LiteRtLmModelProvider private constructor(
         val output = StringBuilder()
         val outputLimit = request.maxOutputTokens.coerceIn(1, 2_048)
         engine.createConversation(ConversationConfig(maxOutputToken = outputLimit)).use { conversation ->
-            conversation.sendMessageAsync(boundedPrompt).collect { message ->
+            conversation.sendMessageStream(boundedPrompt).collect { message ->
                 val chunk = message.text
                 if (chunk.isNotEmpty() && output.length < 12_000) {
                     output.append(chunk.take(12_000 - output.length))
