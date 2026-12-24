@@ -45,6 +45,7 @@ import site.taagc.lahika.agent.AgentCommandRouter
 import site.taagc.lahika.social.SocialAppCatalog
 import site.taagc.lahika.learning.ActionLearningStore
 import site.taagc.lahika.learning.UsageLearningStore
+import site.taagc.lahika.learning.RoutineSuggestionEngine
 
 private val Navy = Color(0xFF071321)
 private val Panel = Color(0xFF102238)
@@ -84,6 +85,7 @@ private fun LahikaDashboard() {
     var learningEnabled by remember { mutableStateOf(ActionLearningStore.isEnabled(context)) }
     var usageAccess by remember { mutableStateOf(UsageLearningStore.hasAccess(context)) }
     var usageItems by remember { mutableStateOf(UsageLearningStore.today(context)) }
+    var routineSuggestions by remember { mutableStateOf(RoutineSuggestionEngine.generate(context)) }
 
     Surface(modifier = Modifier.fillMaxSize(), color = Navy) {
         Column(
@@ -203,6 +205,7 @@ private fun LahikaDashboard() {
                 onClick = {
                     usageAccess = UsageLearningStore.hasAccess(context)
                     usageItems = UsageLearningStore.today(context)
+                    routineSuggestions = RoutineSuggestionEngine.generate(context)
                 },
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Navy)
@@ -217,6 +220,39 @@ private fun LahikaDashboard() {
                 }
             } else {
                 Text("This feature stays off until you grant access in Android settings.", color = Muted, fontSize = 10.sp)
+            }
+
+            Spacer(Modifier.height(20.dp))
+            SectionTitle("SUGGESTED PERSONAL ROUTINES")
+            Text(
+                "Lahika looks for repeated patterns and proposes shortcuts. Nothing in this section runs automatically.",
+                color = Muted,
+                fontSize = 10.sp,
+                lineHeight = 15.sp
+            )
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = { routineSuggestions = RoutineSuggestionEngine.generate(context) },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)
+            ) { Text("Analyse patterns and suggest routines") }
+            if (routineSuggestions.isEmpty()) {
+                Text("No routine suggestions yet. Record more actions or enable optional Usage Access.", color = Muted, fontSize = 10.sp)
+            } else {
+                routineSuggestions.forEach { suggestion ->
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Panel),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text(suggestion.title, color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(suggestion.reason, color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                            Text(suggestion.proposedRoutine, color = Color.White, fontSize = 10.sp, lineHeight = 15.sp)
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                }
             }
 
             Spacer(Modifier.height(20.dp))
