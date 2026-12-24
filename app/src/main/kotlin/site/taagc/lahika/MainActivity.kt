@@ -34,9 +34,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +60,8 @@ import site.taagc.lahika.learning.PersonalKnowledgeStore
 import site.taagc.lahika.ai.AiInferenceCoordinator
 import site.taagc.lahika.ai.AiRuntimeStatus
 import site.taagc.lahika.ai.LocalModelManager
+import site.taagc.lahika.ai.LiteRtLmModelProvider
+import kotlinx.coroutines.launch
 
 private val Navy = Color(0xFF071321)
 private val Panel = Color(0xFF102238)
@@ -105,6 +109,32 @@ private fun LahikaDashboard() {
     var aiSnapshot by remember { mutableStateOf(AiInferenceCoordinator.snapshot()) }
     var selectedModel by remember { mutableStateOf(LocalModelManager.selected(context)) }
     var modelMessage by remember { mutableStateOf("No local model file selected.") }
+    var aiPrompt by remember { mutableStateOf("") }
+    var aiAnswer by remember { mutableStateOf("") }
+    var aiBusy by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(selectedModel?.uri) {
+        val artifact = selectedModel
+        if (artifact != null) {
+            aiBusy = true
+            modelMessage = "Copying model into private storage and initializing LiteRT-LM..."
+            AiInferenceCoordinator.resetProvider()
+            aiSnapshot = AiInferenceCoordinator.snapshot()
+            try {
+                val provider = LiteRtLmModelProvider.load(context, artifact.uri, artifact.displayName)
+                AiInferenceCoordinator.attachProvider(provider)
+                aiSnapshot = AiInferenceCoordinator.snapshot()
+                modelMessage = "Model loaded and initialized on this device. Local inference is ready."
+            } catch (error: Exception) {
+                AiInferenceCoordinator.reportLoadError(error.message ?: "Model initialization failed.")
+                aiSnapshot = AiInferenceCoordinator.snapshot()
+                modelMessage = error.message ?: "Could not initialize this model on this device."
+            } finally {
+                aiBusy = false
+            }
+        }
+    }
 
     val modelPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -112,7 +142,7 @@ private fun LahikaDashboard() {
         if (uri != null) {
             try {
                 selectedModel = LocalModelManager.register(context, uri)
-                modelMessage = "Model file registered. A compatible inference runtime is still required."
+                modelMessage = "Compatible model selected. LiteRT-LM will initialize it now."
                 aiSnapshot = AiInferenceCoordinator.snapshot()
             } catch (error: Exception) {
                 modelMessage = error.message ?: "Could not register this model file."
@@ -510,6 +540,8 @@ private fun LahikaDashboard() {
                             onClick = {
                                 LocalModelManager.clear(context)
                                 selectedModel = null
+                                AiInferenceCoordinator.resetProvider()
+                                aiSnapshot = AiInferenceCoordinator.snapshot()
                                 modelMessage = "Selected model reference cleared."
                             },
                             modifier = Modifier.fillMaxWidth(),
@@ -517,17 +549,50 @@ private fun LahikaDashboard() {
                         ) { Text("Remove selected model") }
                     }
                     Text(
-                        "Supported file extensions are .task, .tflite, .litertlm and .gguf. Selecting a file only registers it; LAHIKA does not yet load or run these formats. The runtime must match the model format and device.",
+                        "LAHIKA currently loads .litertlm models with Google's LiteRT-LM runtime. Other formats are rejected until their own runtime is integrated.",
                         color = Muted,
                         fontSize = 9.sp,
                         lineHeight = 14.sp
                     )
                     Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = aiPrompt,
+                        onValueChange = { aiPrompt = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Ask your local AI model") },
+                        minLines = 2,
+                        maxLines = 4
+                    )
+                    Button(
+                        onClick = {
+                            coroutineScope.launch {
+                                aiBusy = true
+                                aiAnswer = ""
+                                try {
+                                    val response = AiInferenceCoordinator.generate(context, aiPrompt)
+                                    aiAnswer = response.text
+                                    aiSnapshot = AiInferenceCoordinator.snapshot()
+                                } catch (error: Exception) {
+                                    aiAnswer = error.message ?: "Local inference failed."
+                                    aiSnapshot = AiInferenceCoordinator.snapshot()
+                                } finally {
+                                    aiBusy = false
+                                }
+                            }
+                        },
+                        enabled = !aiBusy && aiSnapshot.status == AiRuntimeStatus.READY && aiPrompt.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Navy)
+                    ) { Text(if (aiBusy) "Loading / generating..." else "Generate on this device") }
+                    if (aiAnswer.isNotBlank()) {
+                        Text("LAHIKA RESPONSE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(aiAnswer, color = Color.White, fontSize = 11.sp, lineHeight = 16.sp)
+                    }
                     Text(
-                        "The inference pipeline is prepared, but no model is connected yet. Lahika will not simulate AI answers. Model output will remain separate from phone-action execution.",
-                        color = Color.White,
-                        fontSize = 10.sp,
-                        lineHeight = 15.sp
+                        "Model output is informational only. It cannot execute phone actions or social-account actions directly.",
+                        color = Muted,
+                        fontSize = 9.sp,
+                        lineHeight = 14.sp
                     )
                     Button(
                         onClick = { aiSnapshot = AiInferenceCoordinator.snapshot() },
