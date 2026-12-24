@@ -4,6 +4,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import android.os.Bundle
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -69,7 +70,7 @@ class MainActivity : ComponentActivity() {
 private fun LahikaDashboard() {
     val context = LocalContext.current
     val preferences = remember {
-        context.getSharedPreferences("lahika_preferences", ComponentActivity.MODE_PRIVATE)
+        context.getSharedPreferences("lahika_preferences", Context.MODE_PRIVATE)
     }
     var autonomous by remember {
         mutableStateOf(preferences.getBoolean("autonomous_mode", true))
