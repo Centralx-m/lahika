@@ -47,6 +47,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import site.taagc.lahika.agent.PhoneActionExecutor
 import site.taagc.lahika.agent.AgentCommandRouter
+import site.taagc.lahika.agent.AgentPlanningEngine
+import site.taagc.lahika.agent.AgentPlan
+import site.taagc.lahika.agent.PlanStatus
 import site.taagc.lahika.social.SocialAppCatalog
 import site.taagc.lahika.learning.ActionLearningStore
 import site.taagc.lahika.learning.UsageLearningStore
@@ -88,6 +91,7 @@ private fun LahikaDashboard() {
     }
     var command by remember { mutableStateOf("") }
     var commandResult by remember { mutableStateOf("Try a simple command such as “open WhatsApp”.") }
+    var taskPlan by remember { mutableStateOf<AgentPlan?>(null) }
     var learningEnabled by remember { mutableStateOf(ActionLearningStore.isEnabled(context)) }
     var usageAccess by remember { mutableStateOf(UsageLearningStore.hasAccess(context)) }
     var usageItems by remember { mutableStateOf(UsageLearningStore.today(context)) }
@@ -217,6 +221,35 @@ private fun LahikaDashboard() {
                 Text("Run approved command", fontWeight = FontWeight.Bold)
             }
             Text(commandResult, color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+            Spacer(Modifier.height(10.dp))
+            Button(
+                onClick = { taskPlan = AgentPlanningEngine.plan(command) },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)
+            ) { Text("Plan this task first") }
+            taskPlan?.let { plan ->
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Panel),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text("TASK PLAN · " + plan.status.name.replace("_", " "), color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(plan.summary, color = Color.White, fontSize = 11.sp)
+                        plan.steps.forEachIndexed { index, step ->
+                            Spacer(Modifier.height(8.dp))
+                            Text((index + 1).toString() + ". " + step.title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(step.detail, color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+                            Text("Risk: " + step.risk.name, color = if (step.risk == site.taagc.lahika.agent.ActionRisk.LOW) Green else Gold, fontSize = 9.sp)
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(plan.explanation, color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                        if (plan.status == PlanStatus.READY) {
+                            Text("This plan is a preview. To run it, use the approved command button above.", color = Green, fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
 
             Spacer(Modifier.height(18.dp))
             SectionTitle("ACTION LEARNING & MEMORY")
