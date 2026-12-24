@@ -44,6 +44,7 @@ import site.taagc.lahika.agent.PhoneActionExecutor
 import site.taagc.lahika.agent.AgentCommandRouter
 import site.taagc.lahika.social.SocialAppCatalog
 import site.taagc.lahika.learning.ActionLearningStore
+import site.taagc.lahika.learning.UsageLearningStore
 
 private val Navy = Color(0xFF071321)
 private val Panel = Color(0xFF102238)
@@ -81,6 +82,8 @@ private fun LahikaDashboard() {
     var command by remember { mutableStateOf("") }
     var commandResult by remember { mutableStateOf("Try a simple command such as “open WhatsApp”.") }
     var learningEnabled by remember { mutableStateOf(ActionLearningStore.isEnabled(context)) }
+    var usageAccess by remember { mutableStateOf(UsageLearningStore.hasAccess(context)) }
+    var usageItems by remember { mutableStateOf(UsageLearningStore.today(context)) }
 
     Surface(modifier = Modifier.fillMaxSize(), color = Navy) {
         Column(
@@ -176,6 +179,46 @@ private fun LahikaDashboard() {
             }
             ActionLearningStore.recent(context, 5).forEach { event -> Text("${event.time} · ${event.action} · ${event.outcome}", color = Muted, fontSize = 10.sp) }
             Button(onClick = { ActionLearningStore.clear(context) }, colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)) { Text("Clear learned action history") }
+            Spacer(Modifier.height(20.dp))
+            SectionTitle("WHOLE-PHONE APP USAGE LEARNING")
+            Text(
+                "Optional Android Usage Access lets Lahika learn which apps you use and for how long. It cannot read screens, messages, passwords, keystrokes or notification content.",
+                color = Muted,
+                fontSize = 10.sp,
+                lineHeight = 15.sp
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                if (usageAccess) "Usage Access: enabled" else "Usage Access: not enabled",
+                color = if (usageAccess) Green else Gold,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Button(
+                onClick = { UsageLearningStore.openAccessSettings(context) },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)
+            ) { Text("Open Android Usage Access settings") }
+            Button(
+                onClick = {
+                    usageAccess = UsageLearningStore.hasAccess(context)
+                    usageItems = UsageLearningStore.today(context)
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Navy)
+            ) { Text("Refresh app-usage patterns") }
+            if (usageAccess) {
+                if (usageItems.isEmpty()) {
+                    Text("No app-usage summary is available yet. Use your phone, then refresh.", color = Muted, fontSize = 10.sp)
+                } else {
+                    usageItems.forEach { item ->
+                        Text(item.appName + " · " + item.foregroundMinutes + " min", color = Muted, fontSize = 11.sp)
+                    }
+                }
+            } else {
+                Text("This feature stays off until you grant access in Android settings.", color = Muted, fontSize = 10.sp)
+            }
+
             Spacer(Modifier.height(20.dp))
             SectionTitle("PHONE CONTROL")
             Text(
