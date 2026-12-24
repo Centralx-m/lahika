@@ -2,7 +2,6 @@ package site.taagc.lahika.ai
 
 import android.content.Context
 import android.net.Uri
-import android.os.StatFs
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
@@ -42,8 +41,10 @@ class LiteRtLmModelProvider private constructor(
         val output = StringBuilder()
         val outputLimit = request.maxOutputTokens.coerceIn(1, 2_048)
         engine.createConversation(ConversationConfig(maxOutputToken = outputLimit)).use { conversation ->
-            conversation.sendMessageStream(boundedPrompt).collect { message ->
-                val chunk = message.text
+            // LiteRT-LM 0.20.1 exposes sendMessageAsync(...): Flow<Message>.
+            // Message.toString() yields each streamed text chunk.
+            conversation.sendMessageAsync(boundedPrompt).collect { message ->
+                val chunk = message.toString()
                 if (chunk.isNotEmpty() && output.length < 12_000) {
                     output.append(chunk.take(12_000 - output.length))
                 }
